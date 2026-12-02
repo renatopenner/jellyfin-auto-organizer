@@ -174,6 +174,8 @@ class OrganizerApp(tk.Tk):
             f"Itens verificados  : {report.scanned_items}",
             f"Propagandas excl.  : {len(report.ads_deleted)}",
             *[f"  - {ad}" for ad in report.ads_deleted],
+            f"Movidos p/ Séries  : {len(report.episodes_routed)}",
+            *[f"  - {r}" for r in report.episodes_routed],
             f"Filmes corrigidos  : {len(report.movies_fixed)}",
             *[f"  - {m}" for m in report.movies_fixed],
             f"Episódios ajustados: {len(report.episodes_fixed)}",

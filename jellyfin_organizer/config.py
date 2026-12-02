@@ -29,6 +29,9 @@ class Config:
     user_id: str
     subtitle_languages: tuple[str, ...]
     recent_days: int
+    smb_root: str
+    server_media_prefix: str
+    tv_subpath: str
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> "Config":
@@ -41,6 +44,9 @@ class Config:
         user_id = os.environ.get("JELLYFIN_USER_ID", "")
         langs_raw = os.environ.get("SUBTITLE_LANGUAGES", "por,pob")
         recent_days = int(os.environ.get("RECENT_DAYS", "30"))
+        smb_root = os.environ.get("SMB_ROOT", r"\\pennerserver2\WD_2TB")
+        server_media_prefix = os.environ.get("SERVER_MEDIA_PREFIX", "/WD_2TB_01_FilmesESeries")
+        tv_subpath = os.environ.get("TV_SUBPATH", "media/tv")
 
         missing = [
             name
@@ -63,4 +69,7 @@ class Config:
             user_id=user_id,
             subtitle_languages=langs or ("por",),
             recent_days=recent_days,
+            smb_root=smb_root,
+            server_media_prefix=server_media_prefix,
+            tv_subpath=tv_subpath,
         )

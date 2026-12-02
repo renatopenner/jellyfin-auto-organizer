@@ -98,6 +98,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Propagandas excl. : {len(report.ads_deleted)}")
     for ad in report.ads_deleted:
         print(f"  - {ad}")
+    print(f"Movidos p/ Séries : {len(report.episodes_routed)}")
+    for routed in report.episodes_routed:
+        print(f"  - {routed}")
     print(f"Filmes corrigidos : {len(report.movies_fixed)}")
     for m in report.movies_fixed:
         print(f"  - {m}")

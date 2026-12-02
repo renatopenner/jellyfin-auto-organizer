@@ -9,6 +9,7 @@ from urllib import request
 from .ad_cleaner import is_ad_video
 from .client import JellyfinAPIError, JellyfinClient
 from .config import Config
+from .media_router import move_episode_to_tv_library
 from .parser import ParsedMedia, is_raw_release_name, parse_media_name
 
 logger = logging.getLogger(__name__)
@@ -20,6 +21,7 @@ class OrganizerReport:
 
     scanned_items: int = 0
     ads_deleted: list[str] = field(default_factory=list)
+    episodes_routed: list[str] = field(default_factory=list)
     movies_fixed: list[str] = field(default_factory=list)
     episodes_fixed: list[str] = field(default_factory=list)
     series_fixed: list[str] = field(default_factory=list)
@@ -102,7 +104,11 @@ class JellyfinOrganizer:
             self._process_subtitles(report, cutoff)
 
         if (report.movies_fixed or report.series_fixed) and not self.dry_run:
-            self._trigger_boxsets_task(report)
+            self._trigger_task_by_key("TMDbBoxSetsRefreshLibraryTask", report)
+            report.collections_refreshed = True
+
+        if report.episodes_routed and not self.dry_run:
+            self._trigger_task_by_key("RefreshLibrary", report)
 
         return report
 
@@ -189,6 +195,23 @@ class JellyfinOrganizer:
 
         best = results[0]
         series_name = best.get("Name") or parsed.title
+        server_path = item.get("Path") or ""
+
+        routed_dest = move_episode_to_tv_library(
+            server_path=server_path,
+            series_name=series_name,
+            parsed=parsed,
+            server_prefix=self.config.server_media_prefix,
+            smb_root=self.config.smb_root,
+            tv_subpath=self.config.tv_subpath,
+            dry_run=self.dry_run,
+        )
+        if routed_dest is not None:
+            prefix = "[DRY-RUN] " if self.dry_run else ""
+            logger.info("Routed episode to Séries: %s -> %s", item.get("Name"), routed_dest)
+            report.episodes_routed.append(f"{prefix}{item.get('Name')} -> {routed_dest}")
+            return
+
         ep_tag = f"T{parsed.season:02d}E{parsed.episode:02d}"
         formatted_name = f"{series_name} ({ep_tag})"
         overview = best.get("Overview") or f"{series_name} — Temporada {parsed.season}, Episódio {parsed.episode}."
@@ -196,8 +219,8 @@ class JellyfinOrganizer:
 
         logger.info("Misclassified episode: '%s' -> '%s'", item.get("Name"), formatted_name)
         report.warnings.append(
-            f"'{item.get('Name')}' está na biblioteca Filmes ({item.get('Path', '')}); "
-            "mova para a pasta de Séries para agrupamento por temporada."
+            f"'{item.get('Name')}' está na biblioteca Filmes ({server_path}); "
+            "não foi possível acessar o compartilhamento SMB para mover para Séries."
         )
         if self.dry_run:
             report.episodes_fixed.append(f"[DRY-RUN] {item.get('Name')} -> {formatted_name}")
@@ -291,15 +314,14 @@ class JellyfinOrganizer:
             if not downloaded:
                 logger.debug("No matching subtitle found for '%s'", name)
 
-    def _trigger_boxsets_task(self, report: OrganizerReport) -> None:
+    def _trigger_task_by_key(self, task_key: str, report: OrganizerReport) -> None:
         try:
             tasks = self.client.get_scheduled_tasks()
-            boxset_task = next(
-                (t for t in tasks if t.get("Key") == "TMDbBoxSetsRefreshLibraryTask"),
+            target_task = next(
+                (t for t in tasks if t.get("Key") == task_key),
                 None,
             )
-            if boxset_task and boxset_task.get("State") == "Idle":
-                self.client.run_scheduled_task(boxset_task["Id"])
-                report.collections_refreshed = True
+            if target_task and target_task.get("State") == "Idle":
+                self.client.run_scheduled_task(target_task["Id"])
         except JellyfinAPIError as exc:
-            report.warnings.append(f"Failed to trigger BoxSets task: {exc}")
+            report.warnings.append(f"Failed to trigger task {task_key}: {exc}")
