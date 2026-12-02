@@ -38,6 +38,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Pula a busca e download automático de legendas.",
     )
     parser.add_argument(
+        "--no-ads",
+        action="store_true",
+        help="Pula a exclusão automática de vídeos de propaganda (ex.: BLUDV.mp4).",
+    )
+    parser.add_argument(
+        "--gui",
+        action="store_true",
+        help="Abre a interface gráfica do aplicativo.",
+    )
+    parser.add_argument(
         "--all",
         action="store_true",
         help="Verifica todo o catálogo em vez de apenas itens recentes.",
@@ -54,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint."""
     args = build_parser().parse_args(argv)
+    if args.gui:
+        from .gui import launch_gui
+
+        return launch_gui(args.env_file)
+
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s [%(levelname)s] %(message)s",
@@ -74,11 +89,15 @@ def main(argv: list[str] | None = None) -> int:
     report = organizer.run(
         fix_metadata=not args.no_metadata,
         fix_subtitles=not args.no_subtitles,
+        clean_ads=not args.no_ads,
         recent_only=not args.all,
     )
 
     print("=== Relatório Jellyfin Auto Organizer ===")
     print(f"Itens verificados : {report.scanned_items}")
+    print(f"Propagandas excl. : {len(report.ads_deleted)}")
+    for ad in report.ads_deleted:
+        print(f"  - {ad}")
     print(f"Filmes corrigidos : {len(report.movies_fixed)}")
     for m in report.movies_fixed:
         print(f"  - {m}")

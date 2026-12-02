@@ -6,6 +6,7 @@ import logging
 from typing import Any
 from urllib import request
 
+from .ad_cleaner import is_ad_video
 from .client import JellyfinAPIError, JellyfinClient
 from .config import Config
 from .parser import ParsedMedia, is_raw_release_name, parse_media_name
@@ -18,6 +19,7 @@ class OrganizerReport:
     """Summary of actions taken (or planned in dry-run) during an organizer run."""
 
     scanned_items: int = 0
+    ads_deleted: list[str] = field(default_factory=list)
     movies_fixed: list[str] = field(default_factory=list)
     episodes_fixed: list[str] = field(default_factory=list)
     series_fixed: list[str] = field(default_factory=list)
@@ -79,6 +81,7 @@ class JellyfinOrganizer:
         self,
         fix_metadata: bool = True,
         fix_subtitles: bool = True,
+        clean_ads: bool = True,
         recent_only: bool = True,
     ) -> OrganizerReport:
         """Execute the requested organization passes."""
@@ -88,6 +91,9 @@ class JellyfinOrganizer:
             if recent_only
             else None
         )
+
+        if clean_ads:
+            self._clean_ad_videos(report)
 
         if fix_metadata:
             self._process_movies_and_series(report, cutoff)
@@ -99,6 +105,24 @@ class JellyfinOrganizer:
             self._trigger_boxsets_task(report)
 
         return report
+
+    def _clean_ad_videos(self, report: OrganizerReport) -> None:
+        """Find and delete torrent-site promo/ad clips (e.g. BLUDV.mp4)."""
+        items = self.client.get_items(include_types="Movie,Episode")
+        for item in items:
+            if not is_ad_video(item):
+                continue
+            item_id = item["Id"]
+            path = item.get("Path") or item.get("Name") or item_id
+            logger.info("Ad video detected: %s", path)
+            if self.dry_run:
+                report.ads_deleted.append(f"[DRY-RUN] {path}")
+                continue
+            try:
+                self.client.delete_item(item_id)
+                report.ads_deleted.append(path)
+            except JellyfinAPIError as exc:
+                report.warnings.append(f"Failed to delete ad video '{path}': {exc}")
 
     def _process_movies_and_series(
         self, report: OrganizerReport, cutoff: datetime | None

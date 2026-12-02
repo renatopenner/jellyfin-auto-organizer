@@ -168,3 +168,7 @@ class JellyfinClient:
     def run_scheduled_task(self, task_id: str) -> None:
         """Trigger a Jellyfin scheduled task by ID."""
         self._request("POST", f"/ScheduledTasks/Running/{task_id}")
+
+    def delete_item(self, item_id: str) -> None:
+        """Delete an item (and its media file if permitted) from Jellyfin."""
+        self._request("DELETE", f"/Items/{item_id}")

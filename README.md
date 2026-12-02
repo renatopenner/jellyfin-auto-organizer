@@ -10,7 +10,9 @@ Automação via API REST do Jellyfin para **categorizar**, **corrigir títulos, 
   - Filmes: vincula aos provedores (TMDB/IMDb/TVDB) e dispara atualização completa de sinopse, gêneros, capas e fundos.
   - Episódios de séries que caíram na biblioteca de Filmes (ex.: pasta `torrents`): identifica a série no TMDB, formata título/ordenação, aplica sinopse, gêneros, trava metadados (`LockData`) e aplica o pôster oficial.
 - **Legendas automáticas (Open Subtitles)**: verifica se novos filmes e episódios já possuem faixa de legenda em português (`por`/`pob`/`pt`) e baixa automaticamente via plugin Open Subtitles do Jellyfin.
+- **Exclusão automática de propagandas**: detecta e exclui clipes promocionais de torrents (`BLUDV.mp4`, `WOLVERDON*.mp4`, etc.) mantendo os episódios e filmes reais intactos.
 - **Categorização em Coleções**: dispara a tarefa `TMDbBoxSetsRefreshLibraryTask` para agrupar franquias automaticamente.
+- **Interface Gráfica (Desktop App)**: janela nativa em `tkinter` (`JellyfinAutoOrganizer.bat` ou `python -m jellyfin_organizer --gui`).
 
 ## Requisitos
 
